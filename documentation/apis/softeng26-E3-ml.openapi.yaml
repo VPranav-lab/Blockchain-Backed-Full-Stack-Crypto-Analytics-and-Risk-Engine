@@ -1,0 +1,457 @@
+openapi: 3.0.3
+info:
+  title: CryptoWeb ML service — predictions and anomaly scoring
+  version: 1.0.0
+  description: Reverse-engineered as implemented in the supplied backend source. Examples are illustrative and contain no
+    live credentials or records. Runtime integration has not been exercised.
+servers:
+- url: http://localhost:8000
+  description: Local development; adjust to configured port.
+tags:
+- name: Admin
+- name: Health
+- name: Predict
+- name: Security
+paths:
+  /health:
+    get:
+      tags:
+      - Health
+      summary: Check ML service and model version
+      operationId: ml_get_health
+      description: No route-level authentication.
+      security: []
+      x-access-policy: public
+      x-source:
+        route_file: server/ml_service/main.py
+        route_line: 270
+        handler_file: server/ml_service/main.py
+        handler_line: 271
+        handler: health
+        guards: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  model:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      version:
+                        type: string
+                required:
+                - ok
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /security/anomaly-model:
+    get:
+      tags:
+      - Security
+      summary: Get security anomaly model metadata
+      operationId: ml_get_security_anomaly_model
+      description: ML service key required only if configured.
+      security:
+      - MLKey: []
+      - {}
+      x-access-policy: mlkey
+      x-source:
+        route_file: server/ml_service/main.py
+        route_line: 208
+        handler_file: server/ml_service/main.py
+        handler_line: 209
+        handler: security_model_info
+        guards:
+        - check_service_key
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  model:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      version:
+                        type: string
+                      loadedArtifact:
+                        type: boolean
+                required:
+                - ok
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /security/anomaly-score:
+    post:
+      tags:
+      - Security
+      summary: Score security anomaly features
+      operationId: ml_post_security_anomaly_score
+      description: ML service key required only if configured. Accepts nested stats/drift/flags/extra, features map, or flat
+        feature keys.
+      security:
+      - MLKey: []
+      - {}
+      x-access-policy: mlkey
+      x-source:
+        route_file: server/ml_service/main.py
+        route_line: 221
+        handler_file: server/ml_service/main.py
+        handler_line: 222
+        handler: security_anomaly_score
+        guards:
+        - check_service_key
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  anomaly:
+                    type: object
+                    properties:
+                      score:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      riskPoints:
+                        type: integer
+                        minimum: 0
+                        maximum: 40
+                      label:
+                        type: string
+                        enum:
+                        - ANOMALOUS
+                        - SUSPICIOUS
+                        - NORMAL
+                      modelVersion:
+                        type: string
+                      loadedArtifact:
+                        type: boolean
+                      iforestScore:
+                        type: number
+                        nullable: true
+                      zScore:
+                        type: number
+                      features:
+                        type: object
+                        additionalProperties:
+                          type: number
+                      topContributors:
+                        type: array
+                        items:
+                          type: object
+                          additionalProperties: true
+                required:
+                - ok
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                stats:
+                  type: object
+                  additionalProperties: true
+                drift:
+                  type: object
+                  additionalProperties: true
+                flags:
+                  type: object
+                  additionalProperties: true
+                extra:
+                  type: object
+                  additionalProperties: true
+                features:
+                  type: object
+                  nullable: true
+                userId:
+                  type: string
+                  nullable: true
+                intent:
+                  type: string
+                  nullable: true
+                sessionId:
+                  type: string
+                  nullable: true
+              additionalProperties: true
+  /predict:
+    post:
+      tags:
+      - Predict
+      summary: Predict price direction and expected return
+      operationId: ml_post_predict
+      description: ML service key required only if configured. horizonSteps and asOfTime aliases override canonical values
+        when present. Debug feature/edge injection restricted by configuration. Calls Server_3 for market features.
+      security:
+      - MLKey: []
+      - {}
+      x-access-policy: mlkey
+      x-source:
+        route_file: server/ml_service/main.py
+        route_line: 275
+        handler_file: server/ml_service/main.py
+        handler_line: 276
+        handler: predict
+        guards:
+        - check_service_key
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  asOfTime:
+                    oneOf:
+                    - type: integer
+                      nullable: true
+                    - type: string
+                  asOf:
+                    oneOf:
+                    - type: integer
+                      nullable: true
+                    - type: string
+                  interval:
+                    type: string
+                  horizon:
+                    type: integer
+                  horizonSteps:
+                    type: integer
+                  debugUsed:
+                    type: boolean
+                  predictions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        symbol:
+                          type: string
+                          minLength: 1
+                          maxLength: 20
+                        p_up:
+                          type: number
+                        exp_return:
+                          type: number
+                        confidence:
+                          type: number
+                        drivers:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: true
+                  model:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      version:
+                        type: string
+                  createdAtMs:
+                    type: integer
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden or security check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Request validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                symbols:
+                  type: array
+                  items:
+                    type: string
+                  minItems: 1
+                  maxItems: 50
+                interval:
+                  type: string
+                  default: 1h
+                horizon:
+                  type: integer
+                  minimum: 1
+                  maximum: 240
+                  default: 24
+                asOf:
+                  oneOf:
+                  - type: string
+                    nullable: true
+                  - type: integer
+                includePropagation:
+                  type: boolean
+                  default: true
+                horizonSteps:
+                  type: integer
+                  minimum: 1
+                  maximum: 240
+                asOfTime:
+                  oneOf:
+                  - type: string
+                    nullable: true
+                  - type: integer
+                debugFeatures:
+                  type: object
+                  additionalProperties:
+                    type: object
+                    additionalProperties:
+                      type: number
+                debugEdges:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+              required:
+              - symbols
+  /admin/reload:
+    post:
+      tags:
+      - Admin
+      summary: Reload price and anomaly model artifacts
+      operationId: ml_post_admin_reload
+      description: ML service key required only if configured. Service key only; no JWT administrator role check. Reloads
+        configured files from disk.
+      security:
+      - MLKey: []
+      - {}
+      x-access-policy: mlkey
+      x-source:
+        route_file: server/ml_service/main.py
+        route_line: 437
+        handler_file: server/ml_service/main.py
+        handler_line: 438
+        handler: admin_reload_models
+        guards:
+        - check_service_key
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  priceModel:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      version:
+                        type: string
+                  securityModel:
+                    type: object
+                    properties:
+                      version:
+                        type: string
+                      loadedArtifact:
+                        type: boolean
+                required:
+                - ok
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    MLKey:
+      type: apiKey
+      in: header
+      name: x-service-key
+      description: Required when SERVICE_KEY is configured.
+  schemas:
+    Error:
+      type: object
+      properties:
+        detail:
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: object
+              additionalProperties: true

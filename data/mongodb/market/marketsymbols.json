@@ -1,0 +1,86 @@
+[
+  {
+    "symbol": "ADAUSDT",
+    "baseAsset": "ADA",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "baseAsset": "ATOM",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "baseAsset": "AVAX",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "BNBUSDT",
+    "baseAsset": "BNB",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "BTCUSDT",
+    "baseAsset": "BTC",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "DOGEUSDT",
+    "baseAsset": "DOGE",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "DOTUSDT",
+    "baseAsset": "DOT",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "ETHUSDT",
+    "baseAsset": "ETH",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "LINKUSDT",
+    "baseAsset": "LINK",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "LTCUSDT",
+    "baseAsset": "LTC",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "SOLUSDT",
+    "baseAsset": "SOL",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "TRXUSDT",
+    "baseAsset": "TRX",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "UNIUSDT",
+    "baseAsset": "UNI",
+    "quoteAsset": "USDT",
+    "enabled": true
+  },
+  {
+    "symbol": "XRPUSDT",
+    "baseAsset": "XRP",
+    "quoteAsset": "USDT",
+    "enabled": true
+  }
+]

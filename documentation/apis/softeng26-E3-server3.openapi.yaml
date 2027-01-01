@@ -1,0 +1,2935 @@
+openapi: 3.0.3
+info:
+  title: CryptoWeb Server_3 — market, trading and analytics
+  version: 1.0.0
+  description: Reverse-engineered as implemented in the supplied backend source. Examples are illustrative and contain no
+    live credentials or records. Runtime integration has not been exercised.
+servers:
+- url: http://localhost:4000
+  description: Local development; adjust to configured port.
+tags:
+- name: Backtest
+- name: Health
+- name: ML data
+- name: Market
+- name: News
+- name: Orders
+- name: Portfolio
+- name: Portfolio risk
+- name: Trades
+- name: Wallet
+- name: Watchlist
+paths:
+  /health:
+    get:
+      tags:
+      - Health
+      summary: Check Server_3 process
+      operationId: server3_get_health
+      description: No route-level authentication.
+      security: []
+      x-access-policy: public
+      x-source:
+        route_file: Server_3/src/app.js
+        route_line: 37
+        handler_file: Server_3/src/app.js
+        handler_line: 37
+        handler: inline
+        guards: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - ok
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/news:
+    get:
+      tags:
+      - News
+      summary: List ingested news
+      operationId: server3_get_api_news
+      description: No route-level authentication.
+      security: []
+      x-access-policy: public
+      x-source:
+        route_file: Server_3/src/routes/news.routes.js
+        route_line: 6
+        handler_file: Server_3/src/routes/news.routes.js
+        handler_line: 6
+        handler: inline
+        guards: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsArticle'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/news/latest:
+    get:
+      tags:
+      - News
+      summary: Get latest news article
+      operationId: server3_get_api_news_latest
+      description: No route-level authentication. Array with at most one element.
+      security: []
+      x-access-policy: public
+      x-source:
+        route_file: Server_3/src/routes/news.routes.js
+        route_line: 26
+        handler_file: Server_3/src/routes/news.routes.js
+        handler_line: 26
+        handler: inline
+        guards: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsArticle'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/market/activate:
+    post:
+      tags:
+      - Market
+      summary: Activate symbol feed
+      operationId: server3_post_api_market_activate
+      description: No route-level authentication. State-changing route has no authentication middleware in supplied source;
+        access control review recommended.
+      security: []
+      x-access-policy: public
+      x-source:
+        route_file: Server_3/src/routes/market.routes.js
+        route_line: 8
+        handler_file: Server_3/src/controllers/market.controller.js
+        handler_line: 24
+        handler: activateSymbol
+        guards: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  alreadyActive:
+                    type: boolean
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                symbol:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+              required:
+              - symbol
+  /api/market/livedata:
+    get:
+      tags:
+      - Market
+      summary: Read live WebSocket price cache
+      operationId: server3_get_api_market_livedata
+      description: No route-level authentication.
+      security: []
+      x-access-policy: public
+      x-source:
+        route_file: Server_3/src/routes/market.routes.js
+        route_line: 10
+        handler_file: Server_3/src/controllers/market.controller.js
+        handler_line: 8
+        handler: getlivedata
+        guards: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  source:
+                    type: string
+                  updatedAt:
+                    oneOf:
+                    - type: string
+                      format: date-time
+                      nullable: true
+                    - type: integer
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        symbol:
+                          type: string
+                          minLength: 1
+                          maxLength: 20
+                        price:
+                          oneOf:
+                          - type: number
+                          - type: string
+                            description: Decimal string when returned by SQL or Mongo serialization.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/market/symbols:
+    get:
+      tags:
+      - Market
+      summary: List supported market symbols
+      operationId: server3_get_api_market_symbols
+      description: No route-level authentication.
+      security: []
+      x-access-policy: public
+      x-source:
+        route_file: Server_3/src/routes/market.routes.js
+        route_line: 11
+        handler_file: Server_3/src/controllers/market.controller.js
+        handler_line: 70
+        handler: getMarketSymbols
+        guards: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id:
+                      type: string
+                      pattern: ^[0-9a-fA-F]{24}$
+                    symbol:
+                      type: string
+                      minLength: 1
+                      maxLength: 20
+                    baseAsset:
+                      type: string
+                    quoteAsset:
+                      type: string
+                    enabled:
+                      type: boolean
+                    __v:
+                      type: integer
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/market/candles:
+    get:
+      tags:
+      - Market
+      summary: Get historical candles
+      operationId: server3_get_api_market_candles
+      description: No route-level authentication. Returns MongoDB candles for supported local intervals/limits (1h ≤720, 1d
+        ≤365); otherwise calls Binance and formats OHLCV rows.
+      security: []
+      x-access-policy: public
+      x-source:
+        route_file: Server_3/src/routes/market.routes.js
+        route_line: 12
+        handler_file: Server_3/src/controllers/market.controller.js
+        handler_line: 77
+        handler: getCandles
+        guards: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Candle'
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: symbol
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 20
+      - name: interval
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - 1m
+          - 3m
+          - 5m
+          - 15m
+          - 30m
+          - 1h
+          - 4h
+          - 6h
+          - 8h
+          - 12h
+          - 1d
+          - 3d
+          - 1w
+          - 1M
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: integer
+          description: Epoch milliseconds; local branch only
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: integer
+          description: Epoch milliseconds; local branch only
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 500
+  /api/market/summary:
+    get:
+      tags:
+      - Market
+      summary: Get market ticker summary
+      operationId: server3_get_api_market_summary
+      description: No route-level authentication.
+      security: []
+      x-access-policy: public
+      x-source:
+        route_file: Server_3/src/routes/market.routes.js
+        route_line: 13
+        handler_file: Server_3/src/controllers/market.controller.js
+        handler_line: 131
+        handler: getSummary
+        guards: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketSummary'
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '429':
+          description: Rate limit or upstream throttling
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: symbol
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 20
+  /api/market/summary/allcoins:
+    get:
+      tags:
+      - Market
+      summary: Get all market summaries
+      operationId: server3_get_api_market_summary_allcoins
+      description: No route-level authentication.
+      security: []
+      x-access-policy: public
+      x-source:
+        route_file: Server_3/src/routes/market.routes.js
+        route_line: 14
+        handler_file: Server_3/src/controllers/market.controller.js
+        handler_line: 171
+        handler: getAllSummaries
+        guards: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MarketSummary'
+        '429':
+          description: Rate limit or upstream throttling
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /v1/ml/candles:
+    get:
+      tags:
+      - ML data
+      summary: Read candle features for ML service
+      operationId: server3_get_v1_ml_candles
+      description: Market service API key required only if configured. Default header x-api-key. Limit applies per symbol.
+      security:
+      - MarketKey: []
+      - {}
+      x-access-policy: marketkey
+      x-source:
+        route_file: Server_3/src/routes/ml.routes.js
+        route_line: 10
+        handler_file: Server_3/src/controllers/mlData.controller.js
+        handler_line: 82
+        handler: getMlCandles
+        guards:
+        - serviceKey
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  interval:
+                    type: string
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        symbol:
+                          type: string
+                          minLength: 1
+                          maxLength: 20
+                        openTime:
+                          type: integer
+                        open:
+                          type: number
+                        high:
+                          type: number
+                        low:
+                          type: number
+                        close:
+                          type: number
+                        volume:
+                          type: number
+                        closeTime:
+                          type: integer
+                required:
+                - ok
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: symbols
+        in: query
+        required: true
+        schema:
+          type: string
+          description: Comma-separated symbols
+      - name: interval
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - 1h
+          - 1d
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: integer
+          description: Epoch milliseconds
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: integer
+          description: Epoch milliseconds
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 500
+  /v1/ml/latest_features:
+    get:
+      tags:
+      - ML data
+      summary: Read latest computed market features
+      operationId: server3_get_v1_ml_latest_features
+      description: Market service API key required only if configured. Default header x-api-key. Actual path is latest_features,
+        not features/latest.
+      security:
+      - MarketKey: []
+      - {}
+      x-access-policy: marketkey
+      x-source:
+        route_file: Server_3/src/routes/ml.routes.js
+        route_line: 11
+        handler_file: Server_3/src/controllers/mlData.controller.js
+        handler_line: 151
+        handler: getLatestFeatures
+        guards:
+        - serviceKey
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  interval:
+                    type: string
+                  lookback:
+                    type: integer
+                  asOfTime:
+                    type: integer
+                    nullable: true
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        symbol:
+                          type: string
+                          minLength: 1
+                          maxLength: 20
+                        x:
+                          type: object
+                          properties:
+                            return:
+                              type: number
+                            ma_short:
+                              type: number
+                            ma_long:
+                              type: number
+                            volatility:
+                              type: number
+                            momentum:
+                              type: number
+                            volume_ratio:
+                              type: number
+                required:
+                - ok
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: symbols
+        in: query
+        required: true
+        schema:
+          type: string
+          description: Comma-separated symbols
+      - name: interval
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: lookback
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 240
+  /v1/ml/influence_graph:
+    get:
+      tags:
+      - ML data
+      summary: Read computed market influence graph
+      operationId: server3_get_v1_ml_influence_graph
+      description: Market service API key required only if configured. Default header x-api-key. Uses a source-defined symbol
+        universe; does not accept a client-selected symbol universe.
+      security:
+      - MarketKey: []
+      - {}
+      x-access-policy: marketkey
+      x-source:
+        route_file: Server_3/src/routes/ml.routes.js
+        route_line: 12
+        handler_file: Server_3/src/controllers/mlData.controller.js
+        handler_line: 262
+        handler: getMlInfluenceGraph
+        guards:
+        - serviceKey
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  interval:
+                    type: string
+                  window:
+                    type: integer
+                  asOfTime:
+                    type: integer
+                    nullable: true
+                  edges:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                required:
+                - ok
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: interval
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: window
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 240
+  /api/trades/execute_trade:
+    post:
+      tags:
+      - Trades
+      summary: Execute simulated market trade
+      operationId: server3_post_api_trades_execute_trade
+      description: Core-issued bearer access token required. qty or legacy quantity required; generates referenceId and forwards
+        the bearer token to Core POST /api/trade/execute; stores Mongo projection.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/trade.routes.js
+        route_line: 15
+        handler_file: Server_3/src/controllers/trade.controller.js
+        handler_line: 45
+        handler: posttrade
+        guards:
+        - authJwt
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TradeProjection'
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '403':
+          description: Forbidden or security check failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict / invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '502':
+          description: Upstream service failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                symbol:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+                side:
+                  type: string
+                  enum:
+                  - BUY
+                  - SELL
+                qty:
+                  oneOf:
+                  - type: number
+                    minimum: 0
+                    exclusiveMinimum: true
+                  - type: string
+                    description: Decimal string; precision and limits are enforced by the implementation.
+                quantity:
+                  oneOf:
+                  - type: number
+                    minimum: 0
+                    exclusiveMinimum: true
+                  - type: string
+                    description: Decimal string; precision and limits are enforced by the implementation.
+              required:
+              - symbol
+              - side
+              anyOf:
+              - required:
+                - qty
+              - required:
+                - quantity
+  /api/trades/get_trades:
+    get:
+      tags:
+      - Trades
+      summary: List trade projections
+      operationId: server3_get_api_trades_get_trades
+      description: Core-issued bearer access token required. At most 500 entries. Source authenticates the request but does
+        not explicitly authorize the optional userId override; do not query another user in demonstration. Review required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/trade.routes.js
+        route_line: 16
+        handler_file: Server_3/src/controllers/trade.controller.js
+        handler_line: 102
+        handler: gettrades
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TradeProjection'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: userId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Optional selector; defaults to authenticated user.
+  /api/orders:
+    post:
+      tags:
+      - Orders
+      summary: Create conditional order
+      operationId: server3_post_api_orders
+      description: Core-issued bearer access token required. STOP is SELL only. Order begins PENDING; quantity alias accepted,
+        default slippage 50 bps.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/order.routes.js
+        route_line: 11
+        handler_file: Server_3/src/controllers/order.controller.js
+        handler_line: 11
+        handler: postorder
+        guards:
+        - authJwt
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConditionalOrder'
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                symbol:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+                side:
+                  type: string
+                  enum:
+                  - BUY
+                  - SELL
+                orderType:
+                  type: string
+                  enum:
+                  - LIMIT
+                  - STOP
+                qty:
+                  oneOf:
+                  - type: number
+                    minimum: 0
+                    exclusiveMinimum: true
+                  - type: string
+                    description: Decimal string; precision and limits are enforced by the implementation.
+                quantity:
+                  oneOf:
+                  - type: number
+                    minimum: 0
+                    exclusiveMinimum: true
+                  - type: string
+                    description: Decimal string; precision and limits are enforced by the implementation.
+                price:
+                  oneOf:
+                  - type: number
+                    minimum: 0
+                    exclusiveMinimum: true
+                  - type: string
+                    description: Decimal string; precision and limits are enforced by the implementation.
+              required:
+              - symbol
+              - side
+              - orderType
+              - price
+              anyOf:
+              - required:
+                - qty
+              - required:
+                - quantity
+    get:
+      tags:
+      - Orders
+      summary: List own pending conditional orders
+      operationId: server3_get_api_orders
+      description: Core-issued bearer access token required. Only PENDING orders; maximum 500.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/order.routes.js
+        route_line: 13
+        handler_file: Server_3/src/controllers/order.controller.js
+        handler_line: 61
+        handler: getorders
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConditionalOrder'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/orders/{id}:
+    put:
+      tags:
+      - Orders
+      summary: Update own pending conditional order
+      operationId: server3_put_api_orders_id
+      description: Core-issued bearer access token required. Updates supplied quantity/price only; ownership and PENDING status
+        enforced.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/order.routes.js
+        route_line: 16
+        handler_file: Server_3/src/controllers/order.controller.js
+        handler_line: 73
+        handler: updateorder
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConditionalOrder'
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-fA-F]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                qty:
+                  oneOf:
+                  - type: number
+                    minimum: 0
+                    exclusiveMinimum: true
+                  - type: string
+                    description: Decimal string; precision and limits are enforced by the implementation.
+                quantity:
+                  oneOf:
+                  - type: number
+                    minimum: 0
+                    exclusiveMinimum: true
+                  - type: string
+                    description: Decimal string; precision and limits are enforced by the implementation.
+                price:
+                  oneOf:
+                  - type: number
+                    minimum: 0
+                    exclusiveMinimum: true
+                  - type: string
+                    description: Decimal string; precision and limits are enforced by the implementation.
+    delete:
+      tags:
+      - Orders
+      summary: Cancel own pending conditional order
+      operationId: server3_delete_api_orders_id
+      description: Core-issued bearer access token required. Transitions to CANCELLED rather than physically deleting the
+        order.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/order.routes.js
+        route_line: 18
+        handler_file: Server_3/src/controllers/order.controller.js
+        handler_line: 103
+        handler: deleteorder
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-fA-F]{24}$
+  /api/portfolio:
+    get:
+      tags:
+      - Portfolio
+      summary: Calculate own current portfolio
+      operationId: server3_get_api_portfolio
+      description: Core-issued bearer access token required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/portfolio.routes.js
+        route_line: 9
+        handler_file: Server_3/src/controllers/portfolio.controller.js
+        handler_line: 26
+        handler: getPortfolio
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  positions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        symbol:
+                          type: string
+                          minLength: 1
+                          maxLength: 20
+                        quantity:
+                          type: number
+                        avgBuyPrice:
+                          type: number
+                        currentPrice:
+                          type: number
+                        marketValue:
+                          type: number
+                        unrealizedPnL:
+                          type: number
+                  totalValue:
+                    type: number
+                  totalPnL:
+                    type: number
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/portfolio/risk/news:
+    get:
+      tags:
+      - Portfolio risk
+      summary: Calculate news-driven risk
+      operationId: server3_get_api_portfolio_risk_news
+      description: Core-issued bearer access token required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/portfolioRisk.routes.js
+        route_line: 15
+        handler_file: Server_3/src/controllers/portfolioRisk.controller.js
+        handler_line: 51
+        handler: getNewsDrivenRisk
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: object
+                  properties:
+                    message:
+                      type: string
+                    scenarios:
+                      type: array
+                      items:
+                        type: object
+                        additionalProperties: true
+                  required:
+                  - message
+                  - scenarios
+                - type: object
+                  properties:
+                    news_risk_scenarios:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          headline:
+                            type: string
+                          scenario_type:
+                            type: string
+                          impact_summary:
+                            type: object
+                            properties:
+                              total_loss:
+                                type: number
+                              breakdown:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    symbol:
+                                      type: string
+                                    shock:
+                                      type: number
+                                    impact:
+                                      type: number
+                  required:
+                  - news_risk_scenarios
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/portfolio/risk/summary:
+    get:
+      tags:
+      - Portfolio risk
+      summary: Calculate portfolio risk summary
+      operationId: server3_get_api_portfolio_risk_summary
+      description: Core-issued bearer access token required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/portfolioRisk.routes.js
+        route_line: 16
+        handler_file: Server_3/src/controllers/portfolioRisk.controller.js
+        handler_line: 163
+        handler: getRiskSummary
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  per_asset_risk:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        volatility:
+                          type: string
+                          description: Decimal string with four fractional places
+                  concentration_risk:
+                    type: object
+                    properties:
+                      total_value:
+                        type: number
+                      max_weight:
+                        type: number
+                      dominant_asset:
+                        type: string
+                        nullable: true
+                      breakdown:
+                        type: object
+                        additionalProperties:
+                          type: number
+                  risk_classification:
+                    type: object
+                    properties:
+                      overall_risk:
+                        type: string
+                        enum:
+                        - LOW
+                        - MEDIUM
+                        - HIGH
+                      volatility_level:
+                        type: string
+                        enum:
+                        - LOW
+                        - MEDIUM
+                        - HIGH
+                      concentration_level:
+                        type: string
+                        enum:
+                        - LOW
+                        - MEDIUM
+                        - HIGH
+                      news_risk_level:
+                        type: string
+                        enum:
+                        - LOW
+                        - MEDIUM
+                        - HIGH
+                  news_risk:
+                    type: object
+                    properties:
+                      level:
+                        type: string
+                        enum:
+                        - LOW
+                        - MEDIUM
+                        - HIGH
+                      estimated_impact:
+                        type: number
+                      impact_ratio:
+                        type: number
+                      active_events:
+                        type: integer
+                      drivers:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            headline:
+                              type: string
+                            category:
+                              type: string
+                            scenario_type:
+                              type: string
+                            affected_assets:
+                              type: array
+                              items:
+                                type: string
+                            shock_pct:
+                              type: number
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/portfolio/risk/scenarios:
+    get:
+      tags:
+      - Portfolio risk
+      summary: Calculate portfolio shock scenarios
+      operationId: server3_get_api_portfolio_risk_scenarios
+      description: Core-issued bearer access token required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/portfolioRisk.routes.js
+        route_line: 17
+        handler_file: Server_3/src/controllers/portfolioRisk.controller.js
+        handler_line: 199
+        handler: getRiskScenarios
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  scenario_shocks:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        portfolio_value_before:
+                          type: number
+                        portfolio_value_after:
+                          type: number
+                        portfolio_loss:
+                          type: number
+                        portfolio_loss_pct:
+                          type: number
+                          nullable: true
+                        per_asset_impact:
+                          type: object
+                          additionalProperties:
+                            type: object
+                            properties:
+                              before:
+                                type: number
+                              after:
+                                type: number
+                              loss:
+                                type: number
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: shock
+        in: query
+        required: false
+        schema:
+          type: string
+          default: -0.1,-0.2
+          description: Comma-separated negative fractions, range [-1,0).
+  /api/portfolio/risk/correlation:
+    get:
+      tags:
+      - Portfolio risk
+      summary: Calculate correlation matrix
+      operationId: server3_get_api_portfolio_risk_correlation
+      description: Core-issued bearer access token required. Empty object when fewer than two symbols.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/portfolioRisk.routes.js
+        route_line: 18
+        handler_file: Server_3/src/controllers/portfolioRisk.controller.js
+        handler_line: 251
+        handler: getCorrelationMatrix
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  correlation_matrix:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      additionalProperties:
+                        type: number
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/portfolio/risk/propagation:
+    get:
+      tags:
+      - Portfolio risk
+      summary: Calculate correlated asset shock propagation
+      operationId: server3_get_api_portfolio_risk_propagation
+      description: Core-issued bearer access token required. Shock is negative fraction, base_shock_pct is percentage, total_loss_pct
+        is a fraction. Malformed NaN input is not expressly rejected by source.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/portfolioRisk.routes.js
+        route_line: 19
+        handler_file: Server_3/src/controllers/portfolioRisk.controller.js
+        handler_line: 274
+        handler: getShockPropagation
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  source_asset:
+                    type: string
+                    minLength: 1
+                    maxLength: 20
+                  base_shock_pct:
+                    type: number
+                  portfolio_impact:
+                    type: object
+                    properties:
+                      total_before:
+                        type: number
+                      total_after:
+                        type: number
+                      total_loss:
+                        type: number
+                      total_loss_pct:
+                        type: number
+                        description: Fraction, not multiplied by 100.
+                        nullable: true
+                  asset_impacts:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        shock_applied_pct:
+                          type: number
+                        before:
+                          type: number
+                        after:
+                          type: number
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: sourceAsset
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 20
+      - name: shock
+        in: query
+        required: true
+        schema:
+          type: number
+          minimum: -1
+          maximum: 0
+          exclusiveMaximum: true
+  /api/watchlist:
+    post:
+      tags:
+      - Watchlist
+      summary: Add coin to watchlist
+      operationId: server3_post_api_watchlist
+      description: Core-issued bearer access token required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/watchlist.routes.js
+        route_line: 9
+        handler_file: Server_3/src/controllers/watchlist.controller.js
+        handler_line: 4
+        handler: addCoin
+        guards:
+        - authJwt
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  _id:
+                    type: string
+                    pattern: ^[0-9a-fA-F]{24}$
+                  userId:
+                    type: string
+                    format: uuid
+                  symbol:
+                    type: string
+                    minLength: 1
+                    maxLength: 20
+                  createdAt:
+                    type: string
+                    format: date-time
+                  updatedAt:
+                    type: string
+                    format: date-time
+                  __v:
+                    type: integer
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '409':
+          description: Conflict / invalid state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                symbol:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+              required:
+              - symbol
+    get:
+      tags:
+      - Watchlist
+      summary: List own watchlist
+      operationId: server3_get_api_watchlist
+      description: Core-issued bearer access token required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/watchlist.routes.js
+        route_line: 10
+        handler_file: Server_3/src/controllers/watchlist.controller.js
+        handler_line: 31
+        handler: getWatchlist
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    symbol:
+                      type: string
+                      minLength: 1
+                      maxLength: 20
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+  /api/watchlist/{symbol}:
+    delete:
+      tags:
+      - Watchlist
+      summary: Remove coin from own watchlist
+      operationId: server3_delete_api_watchlist_symbol
+      description: Core-issued bearer access token required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/watchlist.routes.js
+        route_line: 11
+        handler_file: Server_3/src/controllers/watchlist.controller.js
+        handler_line: 45
+        handler: removeCoin
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      parameters:
+      - name: symbol
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 20
+  /api/wallet/balance:
+    get:
+      tags:
+      - Wallet
+      summary: Proxy Core wallet balance
+      operationId: server3_get_api_wallet_balance
+      description: Core-issued bearer access token required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/wallet.routes.js
+        route_line: 11
+        handler_file: Server_3/src/controllers/wallet.controller.js
+        handler_line: 7
+        handler: getBalance
+        guards:
+        - auth
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  balance:
+                    oneOf:
+                    - type: number
+                    - type: string
+                      description: Decimal string when returned by SQL or Mongo serialization.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '502':
+          description: Upstream service failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/wallet/transactions:
+    get:
+      tags:
+      - Wallet
+      summary: Proxy Core wallet transactions
+      operationId: server3_get_api_wallet_transactions
+      description: Core-issued bearer access token required. Fixed Core limit 200; returns raw items array.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/wallet.routes.js
+        route_line: 12
+        handler_file: Server_3/src/controllers/wallet.controller.js
+        handler_line: 20
+        handler: getTransactions
+        guards:
+        - auth
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                      minimum: 1
+                    type:
+                      type: string
+                    amount:
+                      oneOf:
+                      - type: number
+                      - type: string
+                        description: Decimal string when returned by SQL or Mongo serialization.
+                    balance_after:
+                      oneOf:
+                      - type: number
+                      - type: string
+                        description: Decimal string when returned by SQL or Mongo serialization.
+                    currency:
+                      type: string
+                    description:
+                      type: string
+                      nullable: true
+                    reference_id:
+                      type: string
+                    status:
+                      type: string
+                    created_at:
+                      type: string
+                      format: date-time
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '502':
+          description: Upstream service failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/wallet/deposit:
+    post:
+      tags:
+      - Wallet
+      summary: Proxy simulated wallet deposit
+      operationId: server3_post_api_wallet_deposit
+      description: Core-issued bearer access token required. Proxy requires amount ≥1 and adapts Core response/error.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/wallet.routes.js
+        route_line: 13
+        handler_file: Server_3/src/controllers/wallet.controller.js
+        handler_line: 34
+        handler: deposit
+        guards:
+        - auth
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  balance:
+                    oneOf:
+                    - type: number
+                    - type: string
+                      description: Decimal string when returned by SQL or Mongo serialization.
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  oneOf:
+                  - type: number
+                    minimum: 1
+                  - type: string
+                    description: Decimal string; precision and limits are enforced by the implementation.
+                referenceId:
+                  type: string
+                  format: uuid
+                source:
+                  type: string
+              required:
+              - amount
+  /api/wallet/withdraw:
+    post:
+      tags:
+      - Wallet
+      summary: Proxy simulated wallet withdraw
+      operationId: server3_post_api_wallet_withdraw
+      description: Core-issued bearer access token required. Proxy requires amount ≥1 and adapts Core response/error.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/wallet.routes.js
+        route_line: 14
+        handler_file: Server_3/src/controllers/wallet.controller.js
+        handler_line: 60
+        handler: withdraw
+        guards:
+        - auth
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  balance:
+                    oneOf:
+                    - type: number
+                    - type: string
+                      description: Decimal string when returned by SQL or Mongo serialization.
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  oneOf:
+                  - type: number
+                    minimum: 1
+                  - type: string
+                    description: Decimal string; precision and limits are enforced by the implementation.
+                referenceId:
+                  type: string
+                  format: uuid
+              required:
+              - amount
+  /api/wallet/bank:
+    get:
+      tags:
+      - Wallet
+      summary: Proxy withdrawal bank details
+      operationId: server3_get_api_wallet_bank
+      description: Core-issued bearer access token required. Empty/missing bank values are adapted by proxy.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/wallet.routes.js
+        route_line: 18
+        handler_file: Server_3/src/controllers/withdrawalBank.controller.js
+        handler_line: 7
+        handler: getBankDetails
+        guards:
+        - auth
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bank_name:
+                    type: string
+                  account_number:
+                    type: string
+                  ifsc_code:
+                    type: string
+                  iban:
+                    type: string
+                  bic:
+                    type: string
+                  updated_at:
+                    type: string
+                    format: date-time
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '404':
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '502':
+          description: Upstream service failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags:
+      - Wallet
+      summary: Proxy create/update withdrawal bank details
+      operationId: server3_post_api_wallet_bank
+      description: Core-issued bearer access token required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/wallet.routes.js
+        route_line: 17
+        handler_file: Server_3/src/controllers/withdrawalBank.controller.js
+        handler_line: 34
+        handler: saveBankDetails
+        guards:
+        - auth
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  bank:
+                    type: object
+                    additionalProperties: true
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bankName:
+                  type: string
+                accountNumber:
+                  type: string
+                ifsc:
+                  type: string
+                ifscCode:
+                  type: string
+                iban:
+                  type: string
+                bic:
+                  type: string
+              required:
+              - bankName
+              - accountNumber
+  /api/backtest:
+    post:
+      tags:
+      - Backtest
+      summary: Run and save moving-average crossover backtest
+      operationId: server3_post_api_backtest
+      description: Core-issued bearer access token required. shortWindow < longWindow; long-short ≤ 4 × short. Hourly long
+        window ≤30, daily ≤365. Dates must be ordered and within latest 30 days or 365 days respectively. Requires at least
+        longWindow+5 candles; Binance-dependent.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/backtest.routes.js
+        route_line: 8
+        handler_file: Server_3/src/controllers/backtest.controller.js
+        handler_line: 9
+        handler: postbacktest
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Backtest'
+        '400':
+          description: Invalid request or business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                symbol:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+                interval:
+                  type: string
+                  enum:
+                  - 1h
+                  - 1d
+                shortWindow:
+                  type: integer
+                  minimum: 1
+                longWindow:
+                  type: integer
+                  minimum: 1
+                startDate:
+                  type: string
+                  format: date-time
+                endDate:
+                  type: string
+                  format: date-time
+                initialCapital:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+              required:
+              - symbol
+              - interval
+              - shortWindow
+              - longWindow
+              - startDate
+              - endDate
+              - initialCapital
+    get:
+      tags:
+      - Backtest
+      summary: List saved backtests
+      operationId: server3_get_api_backtest
+      description: Core-issued bearer access token required.
+      security:
+      - BearerJWT: []
+      x-access-policy: jwt
+      x-source:
+        route_file: Server_3/src/routes/backtest.routes.js
+        route_line: 9
+        handler_file: Server_3/src/controllers/backtest.controller.js
+        handler_line: 233
+        handler: getbacktests
+        guards:
+        - authJwt
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Backtest'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/html:
+              schema:
+                type: string
+                description: Express middleware/default error response may be non-JSON.
+components:
+  securitySchemes:
+    BearerJWT:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Core-issued access token. Admin and ownership checks are described per operation.
+    MarketKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: Default header; MARKET_DATA_API_KEY_HEADER can override. Required if MARKET_DATA_SERVICE_API_KEY is configured.
+  schemas:
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        error:
+          type: string
+        details: {}
+        ok:
+          type: boolean
+    TradeProjection:
+      type: object
+      properties:
+        _id:
+          type: string
+          pattern: ^[0-9a-fA-F]{24}$
+        userId:
+          type: string
+          format: uuid
+        referenceId:
+          type: string
+        fillId:
+          type: integer
+          minimum: 1
+          nullable: true
+        walletTxId:
+          type: integer
+          minimum: 1
+          nullable: true
+        orderId:
+          type: string
+          pattern: ^[0-9a-fA-F]{24}$
+          nullable: true
+        symbol:
+          type: string
+          minLength: 1
+          maxLength: 20
+        side:
+          type: string
+          enum:
+          - BUY
+          - SELL
+        qty:
+          type: string
+        price:
+          type: string
+        grossQuote:
+          type: string
+          nullable: true
+        feeQuote:
+          type: string
+          nullable: true
+        netQuote:
+          type: string
+          nullable: true
+        status:
+          type: string
+        ledgerBlockHeight:
+          type: integer
+          nullable: true
+        ledgerItemIdx:
+          type: integer
+          nullable: true
+        ledgerCommitKey:
+          type: string
+          nullable: true
+        ledgerCommittedAt:
+          type: string
+          format: date-time
+          nullable: true
+        source:
+          type: string
+          enum:
+          - MARKET
+          - ORDER_EXECUTOR
+        executedAt:
+          type: string
+          format: date-time
+        __v:
+          type: integer
+    ConditionalOrder:
+      type: object
+      properties:
+        _id:
+          type: string
+          pattern: ^[0-9a-fA-F]{24}$
+        userId:
+          type: string
+          format: uuid
+        referenceId:
+          type: string
+        ocoGroupId:
+          type: string
+          nullable: true
+        symbol:
+          type: string
+          minLength: 1
+          maxLength: 20
+        side:
+          type: string
+          enum:
+          - BUY
+          - SELL
+        orderType:
+          type: string
+          enum:
+          - LIMIT
+          - STOP
+        qty:
+          type: string
+        price:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - PROCESSING
+          - EXECUTED
+          - CANCELLED
+          - FAILED
+        fillId:
+          type: integer
+          minimum: 1
+          nullable: true
+        executedAt:
+          type: string
+          format: date-time
+          nullable: true
+        failureReason:
+          type: string
+          nullable: true
+        expectedPrice:
+          type: string
+          nullable: true
+        maxSlippageBps:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        __v:
+          type: integer
+    Backtest:
+      type: object
+      properties:
+        _id:
+          type: string
+          pattern: ^[0-9a-fA-F]{24}$
+        user_id:
+          type: string
+          format: uuid
+        symbol:
+          type: string
+          minLength: 1
+          maxLength: 20
+        strategy:
+          type: string
+          enum:
+          - ma_crossover
+        parameters:
+          type: object
+          properties:
+            short_window:
+              type: integer
+            long_window:
+              type: integer
+            initial_capital:
+              type: number
+        date_range:
+          type: object
+          properties:
+            start:
+              type: string
+              format: date-time
+            end:
+              type: string
+              format: date-time
+        metrics:
+          type: object
+          properties:
+            total_return_pct:
+              type: number
+            max_drawdown_pct:
+              type: number
+            trades_count:
+              type: integer
+            win_rate_pct:
+              type: number
+        equity_curve:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              equity:
+                type: number
+        trades:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              side:
+                type: string
+                enum:
+                - BUY
+                - SELL
+              price:
+                type: number
+              quantity:
+                type: number
+        created_at:
+          type: string
+          format: date-time
+        __v:
+          type: integer
+    NewsArticle:
+      type: object
+      properties:
+        title:
+          type: string
+        source:
+          type: string
+        url:
+          type: string
+        published_at:
+          type: string
+          format: date-time
+        content:
+          type: string
+    Candle:
+      type: object
+      properties:
+        timestamp:
+          oneOf:
+          - type: integer
+          - type: string
+            format: date-time
+        open:
+          type: number
+        high:
+          type: number
+        low:
+          type: number
+        close:
+          type: number
+        volume:
+          type: number
+        symbol:
+          type: string
+          minLength: 1
+          maxLength: 20
+        interval:
+          type: string
+        source:
+          type: string
+        _id:
+          type: string
+          pattern: ^[0-9a-fA-F]{24}$
+    MarketSummary:
+      type: object
+      properties:
+        symbol:
+          type: string
+          minLength: 1
+          maxLength: 20
+        open:
+          type: number
+        high:
+          type: number
+        low:
+          type: number
+        close:
+          type: number
+        changePercent:
+          type: number
+        volume:
+          type: number
