@@ -15,7 +15,7 @@ export default function PortfolioHoldings({ positions, loading }) {
           <tr>
             <th align="left">Asset</th>
             <th align="right">Balance</th>
-            <th align="right">Avg Buy Price</th>
+            <th align="right">Avg. Price</th>
             <th align="right">Live Price</th>
             <th align="right">Value</th>
             <th align="right">PnL</th>

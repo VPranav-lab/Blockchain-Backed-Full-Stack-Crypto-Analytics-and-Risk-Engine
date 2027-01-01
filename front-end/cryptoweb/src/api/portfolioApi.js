@@ -1,37 +1,93 @@
+
 import apiClient from "./apiClient";
 
-export const portfolioApi = {
-  // Core portfolio
-  get: async () => {
-    try {
-      const { data } = await apiClient.trade.get("/api/portfolio");
-      return data || { positions: [], totalValue: 0, totalPnL: 0 };
-    } catch (e) {
-      console.warn("Portfolio fetch failed:", e);
-      return { positions: [], totalValue: 0, totalPnL: 0 };
+  export const portfolioApi = {
+    // 1. Portfolio holdings - Server 4000
+    get: async () => {
+    const { data } = await apiClient.trade.get(
+      "/api/portfolio"
+    );
+
+
+    return data;
+  },
+
+  // 2. Wallet balance - Server 5000
+  getWallet: async () => {
+    const { data } = await apiClient.core.get(
+      "/api/wallet/me"
+    );
+
+
+    const wallet = data?.wallet ?? data;
+
+    if (
+      wallet?.balance == null ||
+      !Number.isFinite(Number(wallet.balance))
+    ) {
+      throw new Error("Wallet balance missing");
     }
+
+    return {
+      ...wallet,
+      balance: Number(wallet.balance),
+    };
   },
 
-  // Risk endpoints
-  getRiskSummary: async () => (await apiClient.trade.get("/api/portfolio/risk/summary")).data,
+  // 3. Portfolio risk summary - Server 4000
+  getRiskSummary: async () => {
+    const { data } = await apiClient.trade.get(
+      "/api/portfolio/risk/summary"
+    );
 
-  getRiskScenarios: async (shockDecimalOrNull = null) => {
-    const url =
-      shockDecimalOrNull != null
-        ? `/api/portfolio/risk/scenarios?shock=${shockDecimalOrNull}`
-        : "/api/portfolio/risk/scenarios";
-    return (await apiClient.trade.get(url)).data;
+    return data;
   },
 
-  getCorrelation: async () => (await apiClient.trade.get("/api/portfolio/risk/correlation")).data,
+  // 4. Stress test scenarios
+  getRiskScenarios: async (shockDecimal = null) => {
+    const { data } = await apiClient.trade.get(
+      "/api/portfolio/risk/scenarios",
+      {
+        params:
+          shockDecimal != null
+            ? { shock: shockDecimal }
+            : {},
+      }
+    );
 
+    return data;
+  },
+
+  // 5. Correlation matrix
+  getCorrelation: async () => {
+    const { data } = await apiClient.trade.get(
+      "/api/portfolio/risk/correlation"
+    );
+
+    return data;
+  },
+
+  // 6. Shock propagation / Contagion
   getPropagation: async (sourceAsset, shockDecimal) => {
-    return (
-      await apiClient.trade.get("/api/portfolio/risk/propagation", {
-        params: { sourceAsset, shock: shockDecimal },
-      })
-    ).data;
+    const { data } = await apiClient.trade.get(
+      "/api/portfolio/risk/propagation",
+      {
+        params: {
+          sourceAsset,
+          shock: shockDecimal,
+        },
+      }
+    );
+
+    return data;
   },
 
-  getNewsRisk: async () => (await apiClient.trade.get("/api/portfolio/risk/news")).data,
+  // 7. News-driven risk
+  getNewsRisk: async () => {
+    const { data } = await apiClient.trade.get(
+      "/api/portfolio/risk/news"
+    );
+
+    return data;
+  },
 };

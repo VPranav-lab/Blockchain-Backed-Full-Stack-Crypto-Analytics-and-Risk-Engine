@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
+
 import { useNavigate } from "react-router-dom";
 import styles from "./Portfolio.module.css";
 
 import { portfolioApi } from "../../api/portfolioApi";
-import { walletApi } from "../../api/walletApi";
 import { FEATURES } from "../../config/features";
 
 import PortfolioTable from "../../components/portfolio/PortfolioTable";
@@ -15,155 +22,415 @@ const toNum = (v, fallback = 0) => {
 };
 
 const money2 = (n) =>
-  toNum(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  toNum(n).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+const describeError = (e) =>
+  `${
+    e?.response?.status ?? ""
+  } ${
+    e?.response?.data?.message ||
+    e?.response?.data?.error ||
+    e?.message ||
+    "Request failed"
+  }`.trim();
 
 export default function Portfolio() {
   const nav = useNavigate();
-  const [activeTab, setActiveTab] = useState("HOLDINGS");
 
-  const [portfolio, setPortfolio] = useState({ positions: [], totalValue: 0, totalPnL: 0 });
-  const [wallet, setWallet] = useState({ balance: 0 });
+  const [activeTab, setActiveTab] =
+    useState("HOLDINGS");
+
+  const [portfolio, setPortfolio] = useState(null);
+  const [wallet, setWallet] = useState(null);
 
   const [riskData, setRiskData] = useState(null);
   const [riskLoading, setRiskLoading] = useState(false);
 
+  const [errors, setErrors] = useState({});
+  const [riskError, setRiskError] = useState(null);
+
+  const holdingsBusy = useRef(false);
+  const riskBusy = useRef(false);
+
+  // ------------------------------------------
+  // 1. FETCH PORTFOLIO AND WALLET
+  // ------------------------------------------
+
   const fetchHoldings = useCallback(async () => {
+    if (holdingsBusy.current) return;
+
+    holdingsBusy.current = true;
+
     try {
-      const [pData, wData] = await Promise.all([
+      const [p, w] = await Promise.allSettled([
         portfolioApi.get(),
-        FEATURES.WALLET ? walletApi.getBalance().catch(() => null) : Promise.resolve(null),
+        portfolioApi.getWallet(),
       ]);
 
-      setPortfolio(pData || { positions: [], totalValue: 0, totalPnL: 0 });
-      if (wData) setWallet(wData);
-    } catch (e) {
-      console.error("Portfolio sync failed", e);
+      console.log("PORTFOLIO STATE RESULT:", p);
+      console.log("WALLET STATE RESULT:", w);
+
+      if (p.status === "fulfilled") {
+        setPortfolio(p.value);
+      }
+
+      if (w.status === "fulfilled") {
+        setWallet(w.value);
+      }
+
+      setErrors({
+        portfolio:
+          p.status === "rejected"
+            ? describeError(p.reason)
+            : null,
+
+        wallet:
+          w.status === "rejected"
+            ? describeError(w.reason)
+            : null,
+      });
+    } finally {
+      holdingsBusy.current = false;
     }
   }, []);
 
   useEffect(() => {
+  console.log("CURRENT PORTFOLIO STATE:", portfolio);
+  console.log("CURRENT WALLET STATE:", wallet);
+  console.log("CURRENT ERRORS:", errors);
+}, [portfolio, wallet, errors]);
+
+  // Refresh holdings every 5 seconds
+
+  useEffect(() => {
     fetchHoldings();
-    const interval = setInterval(fetchHoldings, 500);
+
+    const interval = setInterval(
+      fetchHoldings,
+      5000
+    );
+
     return () => clearInterval(interval);
   }, [fetchHoldings]);
 
+  // ------------------------------------------
+  // 2. FETCH BACKEND RISK DATA
+  // ------------------------------------------
+
   const fetchRisk = useCallback(async () => {
+    if (riskBusy.current) return;
+
+    riskBusy.current = true;
     setRiskLoading(true);
+
     try {
-      const [summary, scenarios, correlation, news] = await Promise.all([
+      const [
+        summary,
+        scenarios,
+        correlation,
+        news,
+      ] = await Promise.all([
         portfolioApi.getRiskSummary(),
         portfolioApi.getRiskScenarios(),
         portfolioApi.getCorrelation(),
         portfolioApi.getNewsRisk(),
       ]);
-      setRiskData({ summary, scenarios, correlation, news });
+
+      setRiskData({
+        summary,
+        scenarios,
+        correlation,
+        news,
+      });
+
+      setRiskError(null);
     } catch (e) {
-      console.error("Risk load failed", e);
+      console.error("Risk load failed:", e);
+
+      setRiskError(describeError(e));
       setRiskData(null);
     } finally {
+      riskBusy.current = false;
       setRiskLoading(false);
     }
   }, []);
 
-  const handleTabChange = async (t) => {
-    setActiveTab(t);
-    if (t === "RISK" && !riskData && !riskLoading) await fetchRisk();
-  };
-
-  const portValue = toNum(portfolio?.totalValue, 0);
-  const cashValue = toNum(wallet?.balance, 0);
-  const totalEquity = portValue + cashValue;
-  const totalPnL = toNum(portfolio?.totalPnL, 0);
+  // ------------------------------------------
+  // 3. PORTFOLIO POSITIONS
+  // ------------------------------------------
 
   const positions = useMemo(() => {
-    const rows = Array.isArray(portfolio?.positions) ? [...portfolio.positions] : [];
-    return rows.sort((a, b) => toNum(b.marketValue) - toNum(a.marketValue));
+    const rows = Array.isArray(portfolio?.positions)
+      ? [...portfolio.positions]
+      : [];
+
+    return rows.sort(
+      (a, b) =>
+        toNum(b.marketValue) -
+        toNum(a.marketValue)
+    );
   }, [portfolio]);
 
-  const gotoDeposit = () => (FEATURES.WALLET ? nav("/wallet") : nav("/kyc"));
+  // Detect confirmed backend holdings changes
+
+  const exposureKey = JSON.stringify(
+    positions
+      .map((p) => [p.symbol, p.quantity])
+      .sort((a, b) => a[0].localeCompare(b[0]))
+  );
+
+  // Refresh risk when the tab opens or holdings change
+
+  useEffect(() => {
+    if (activeTab !== "RISK") return;
+
+    fetchRisk();
+
+    const interval = setInterval(
+      fetchRisk,
+      30000
+    );
+
+    return () => clearInterval(interval);
+  }, [activeTab, exposureKey, fetchRisk]);
+
+  // ------------------------------------------
+  // 4. FINANCIAL VALUES
+  // ------------------------------------------
+
+  const portValue =
+    portfolio && !errors.portfolio
+      ? toNum(portfolio.totalValue)
+      : null;
+
+  const cashValue =
+    wallet && !errors.wallet
+      ? toNum(wallet.balance)
+      : null;
+
+  const totalEquity =
+    portValue != null && cashValue != null
+      ? portValue + cashValue
+      : null;
+
+  const totalPnL =
+    portfolio && !errors.portfolio
+      ? toNum(portfolio.totalPnL)
+      : null;
+
+  const currency = wallet?.currency || "USDT";
+
+  const gotoDeposit = () =>
+    FEATURES.WALLET
+      ? nav("/wallet")
+      : nav("/kyc");
+
+  // ------------------------------------------
+  // 5. RENDER
+  // ------------------------------------------
 
   return (
     <div className={styles.page}>
+
+      {/* PORTFOLIO HEADER */}
+
       <header className={styles.header}>
         <div>
-          <div className={styles.label}>Total Net Equity</div>
+          <div className={styles.label}>
+            Total Net Equity
+          </div>
+
           <div className={styles.amount}>
-            {money2(totalEquity)} <span className={styles.currency}>USD</span>
+            {totalEquity == null
+              ? "—"
+              : money2(totalEquity)}
+
+            <span className={styles.currency}>
+              {currency}
+            </span>
           </div>
 
           <div className={styles.statsRow}>
+
+            {/* PROFIT / LOSS */}
+
             <div className={styles.statItem}>
-              <span className={styles.statLabel}>Profit / Loss</span>
-              <span className={`${styles.statVal} ${totalPnL >= 0 ? styles.green : styles.red}`}>
-                {totalPnL >= 0 ? "+" : ""}
-                {money2(totalPnL)}
+              <span className={styles.statLabel}>
+                Unrealized Profit / Loss
+              </span>
+
+              <span
+                className={`${styles.statVal} ${
+                  totalPnL == null
+                    ? ""
+                    : totalPnL >= 0
+                    ? styles.green
+                    : styles.red
+                }`}
+              >
+                {totalPnL == null
+                  ? "—"
+                  : `${
+                      totalPnL >= 0 ? "+" : ""
+                    }${money2(totalPnL)}`}
               </span>
             </div>
 
-            <div className={styles.statItem}>
-              <span className={styles.statLabel}>Cash Balance</span>
-              <span className={styles.statVal}>${money2(cashValue)}</span>
-            </div>
+            {/* CASH BALANCE */}
 
             <div className={styles.statItem}>
-              <span className={styles.statLabel}>Assets Held</span>
-              <span className={styles.statVal}>{positions.length}</span>
+              <span className={styles.statLabel}>
+                Cash Balance
+              </span>
+
+              <span className={styles.statVal}>
+                {cashValue == null
+                  ? "—"
+                  : `${money2(cashValue)} ${currency}`}
+              </span>
             </div>
+
+            {/* ASSETS HELD */}
+
+            <div className={styles.statItem}>
+              <span className={styles.statLabel}>
+                Assets Held
+              </span>
+
+              <span className={styles.statVal}>
+                {portValue == null
+                  ? "—"
+                  : positions.length}
+              </span>
+            </div>
+
           </div>
         </div>
 
         <button
           className={styles.depositBtn}
           onClick={gotoDeposit}
-          title={FEATURES.WALLET ? "" : "Wallet integration is in progress. Complete KYC to unlock trading."}
           type="button"
         >
-          {FEATURES.WALLET ? "Deposit Funds" : "Complete KYC"}
+          {FEATURES.WALLET
+            ? "Deposit Funds"
+            : "Complete KYC"}
         </button>
       </header>
 
+      {/* TABS */}
+
       <div className={styles.tabs}>
         <button
-          className={`${styles.tab} ${activeTab === "HOLDINGS" ? styles.tabActive : ""}`}
-          onClick={() => handleTabChange("HOLDINGS")}
+          className={`${styles.tab} ${
+            activeTab === "HOLDINGS"
+              ? styles.tabActive
+              : ""
+          }`}
+          onClick={() => setActiveTab("HOLDINGS")}
           type="button"
         >
           Holdings
         </button>
 
         <button
-          className={`${styles.tab} ${activeTab === "RISK" ? styles.tabActive : ""}`}
-          onClick={() => handleTabChange("RISK")}
+          className={`${styles.tab} ${
+            activeTab === "RISK"
+              ? styles.tabActive
+              : ""
+          }`}
+          onClick={() => setActiveTab("RISK")}
           type="button"
         >
           Risk
         </button>
       </div>
 
+      {/* API ERROR STATE */}
+
+      {(errors.portfolio || errors.wallet) && (
+        <div
+          className={styles.emptyState}
+          role="alert"
+        >
+          {errors.portfolio && (
+            <div>
+              Portfolio: {errors.portfolio}
+            </div>
+          )}
+
+          {errors.wallet && (
+            <div>
+              Wallet: {errors.wallet}
+            </div>
+          )}
+
+          <button
+            className={styles.miniBtn}
+            onClick={fetchHoldings}
+            type="button"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* HOLDINGS AND RISK */}
+
       {activeTab === "HOLDINGS" ? (
-        <PortfolioTable rows={positions} onTrade={(s) => nav(`/trades?symbol=${s}`)} />
-      ) : riskLoading ? (
-        <div style={{ padding: 80, textAlign: "center", color: "rgba(255,255,255,0.55)" }}>
+
+        portValue == null ? (
+          <div className={styles.emptyState}>
+            {errors.portfolio
+              ? "Holdings unavailable"
+              : "Loading holdings..."}
+          </div>
+        ) : (
+          <PortfolioTable
+            rows={positions}
+            onTrade={(symbol) =>
+              nav(`/trades?symbol=${symbol}`)
+            }
+          />
+        )
+
+      ) : riskLoading && !riskData ? (
+
+        <div className={styles.loadingState}>
           Loading Risk Models...
         </div>
+
       ) : riskData ? (
+
         <RiskDashboard
           summary={riskData.summary}
           defaultScenarios={riskData.scenarios}
           correlation={riskData.correlation}
           news={riskData.news}
           portfolio={portfolio}
+          exposureKey={exposureKey}
           totalEquity={totalEquity}
         />
+
       ) : (
-        <div style={{ padding: 80, textAlign: "center", color: "rgba(255,255,255,0.55)" }}>
-          Risk data unavailable.
+
+        <div className={styles.emptyState}>
+          {riskError || "Risk data unavailable."}
+
           <div style={{ marginTop: 10 }}>
-            <button className={styles.miniBtn} onClick={fetchRisk} type="button">
+            <button
+              className={styles.miniBtn}
+              onClick={fetchRisk}
+              type="button"
+            >
               Retry
             </button>
           </div>
         </div>
+
       )}
     </div>
   );

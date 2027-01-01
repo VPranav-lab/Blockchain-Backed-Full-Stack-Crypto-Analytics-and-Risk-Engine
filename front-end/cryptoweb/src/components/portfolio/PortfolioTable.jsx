@@ -10,10 +10,10 @@ export default function PortfolioTable({ rows, onTrade }) {
           <tr>
             <th align="left" className={styles.thLeft}>Asset</th>
             <th align="right">Balance</th>
-            <th align="right">Avg Buy Price</th>
-            <th align="right">Market Price</th>
+            <th align="right">Avg. Price</th>
+            <th align="right">Mark Price</th>
             <th align="right">Value (USDT)</th>
-            <th align="right">PnL</th>
+            <th align="right">PnL (24h)</th>
             <th align="right">Action</th>
           </tr>
         </thead>
